@@ -16,6 +16,10 @@ export function AppLayout() {
           </NavLink>
         </nav>
       </header>
+      <p className="storage-notice">
+        Учебный режим: изменения хранятся только в памяти. После обновления страницы
+        восстановятся демонстрационные операции.
+      </p>
       <main className="tracker-content">
         <Outlet />
       </main>

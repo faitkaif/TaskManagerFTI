@@ -11,3 +11,6 @@ export type Transaction = {
   date: string
   paymentMethod: PaymentMethod
 }
+
+// Пользователь заполняет поля операции, а id создаёт приложение.
+export type TransactionDraft = Omit<Transaction, 'id'>
