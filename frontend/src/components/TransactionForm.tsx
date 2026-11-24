@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { useCategories } from '../hooks/useCategories'
 import type { TransactionDraft } from '../types/transaction'
 
 type TransactionFormProps = {
@@ -18,10 +19,13 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
   }))
   const [error, setError] = useState('')
 
+  const { state, retry } = useCategories()
+  const categories = state.status === 'success' ? state.categories : []
+  const validCategory = categories.some(category => category.id === draft.category)
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const title = draft.title.trim()
-    const category = draft.category.trim()
 
     if (title.length < 3 || title.length > 100) {
       setError('Название должно содержать от 3 до 100 символов.')
@@ -31,7 +35,7 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
       setError('Укажите дату операции.')
       return
     }
-    if (!category) {
+    if (!validCategory) {
       setError('Укажите категорию операции.')
       return
     }
@@ -46,7 +50,7 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
     }
 
     setError('')
-    onSave({ ...draft, title, category, description: draft.description.trim(), amount })
+    onSave({ ...draft, title, description: draft.description.trim(), amount })
   }
 
   return (
@@ -74,8 +78,23 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
       </select>
 
       <label htmlFor="transaction-category">Категория *</label>
-      <input id="transaction-category" value={draft.category} required
-        onChange={(event) => setDraft({ ...draft, category: event.target.value })} />
+      <select id="transaction-category" value={validCategory ? draft.category : ''} required
+        disabled={categories.length === 0}
+        onChange={(event) => setDraft({ ...draft, category: event.target.value })}>
+        <option value="">Выберите категорию</option>
+        {categories.map(category => (
+          <option key={category.id} value={category.id}>{category.name}</option>
+        ))}
+      </select>
+      {state.status === 'loading' && <p role="status">Загружаем категории…</p>}
+      {state.status === 'error' && <p role="alert">Не удалось загрузить категории. {state.message}</p>}
+      {state.status === 'success' && categories.length === 0 && <p role="status">Справочник категорий пуст.</p>}
+      {categories.length > 0 && draft.category && !validCategory && (
+        <p role="status">Сохранённая категория недоступна. Выберите другую.</p>
+      )}
+      {state.status !== 'loading' && categories.length === 0 && (
+        <button className="btn-secondary" type="button" onClick={retry}>Повторить</button>
+      )}
 
       <label htmlFor="transaction-date">Дата *</label>
       <input id="transaction-date" type="date" value={draft.date} required
@@ -95,7 +114,7 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
 
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions">
-        <button className="btn-primary" type="submit">Сохранить</button>
+        <button className="btn-primary" type="submit" disabled={!validCategory}>Сохранить</button>
         <button className="btn-secondary" type="button" onClick={onCancel}>Отмена</button>
       </div>
     </form>

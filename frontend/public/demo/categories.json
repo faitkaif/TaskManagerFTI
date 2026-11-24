@@ -1,0 +1,8 @@
+[
+  { "id": "groceries", "name": "Продукты" },
+  { "id": "salary", "name": "Заработная плата" },
+  { "id": "internet", "name": "Связь и интернет" },
+  { "id": "transport", "name": "Транспорт" },
+  { "id": "freelance", "name": "Подработка" },
+  { "id": "cafe", "name": "Кафе" }
+]
