@@ -21,7 +21,7 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
 
   const { state, retry } = useCategories()
   const categories = state.status === 'success' ? state.categories : []
-  const validCategory = categories.some(category => category.id === draft.category)
+  const canSave = categories.some(category => category.id === draft.category)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -35,7 +35,7 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
       setError('Укажите дату операции.')
       return
     }
-    if (!validCategory) {
+    if (!canSave) {
       setError('Укажите категорию операции.')
       return
     }
@@ -78,7 +78,7 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
       </select>
 
       <label htmlFor="transaction-category">Категория *</label>
-      <select id="transaction-category" value={validCategory ? draft.category : ''} required
+      <select id="transaction-category" value={canSave ? draft.category : ''} required
         disabled={categories.length === 0}
         onChange={(event) => setDraft({ ...draft, category: event.target.value })}>
         <option value="">Выберите категорию</option>
@@ -89,8 +89,8 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
       {state.status === 'loading' && <p role="status">Загружаем категории…</p>}
       {state.status === 'error' && <p role="alert">Не удалось загрузить категории. {state.message}</p>}
       {state.status === 'success' && categories.length === 0 && <p role="status">Справочник категорий пуст.</p>}
-      {categories.length > 0 && draft.category && !validCategory && (
-        <p role="status">Сохранённая категория недоступна. Выберите другую.</p>
+      {state.status === 'success' && draft.category && !canSave && (
+        <p role="status">Сохранённая категория «{draft.category}» недоступна. Выберите категорию из справочника.</p>
       )}
       {state.status !== 'loading' && categories.length === 0 && (
         <button className="btn-secondary" type="button" onClick={retry}>Повторить</button>
@@ -114,7 +114,7 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
 
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions">
-        <button className="btn-primary" type="submit" disabled={!validCategory}>Сохранить</button>
+        <button className="btn-primary" type="submit" disabled={!canSave}>Сохранить</button>
         <button className="btn-secondary" type="button" onClick={onCancel}>Отмена</button>
       </div>
     </form>

@@ -8,7 +8,7 @@ function isCategory(value: unknown): value is Category {
 }
 
 export async function loadCategories(signal: AbortSignal): Promise<Category[]> {
-  const response = await fetch(import.meta.env.BASE_URL + 'demo/categories.json', { signal })
+  const response = await fetch(import.meta.env.BASE_URL + 'demo/categories.json', { signal, cache: 'no-store' })
   if (!response.ok) throw new Error(`Ошибка загрузки категорий (HTTP ${response.status}).`)
 
   const data: unknown = await response.json()
