@@ -3,7 +3,7 @@ import { TransactionForm } from '../components/TransactionForm'
 import type { TransactionDraft } from '../types/transaction'
 
 type NewTransactionPageProps = {
-  onCreate: (draft: TransactionDraft) => string
+  onCreate: (draft: TransactionDraft) => Promise<string>
 }
 
 const emptyTransaction: TransactionDraft = {
@@ -14,9 +14,9 @@ const emptyTransaction: TransactionDraft = {
 export function NewTransactionPage({ onCreate }: NewTransactionPageProps) {
   const navigate = useNavigate()
 
-  function handleSave(draft: TransactionDraft) {
-    const id = onCreate(draft)
-    navigate(`/transactions/${id}`)
+  async function handleSave(draft: TransactionDraft, signal: AbortSignal) {
+    const id = await onCreate(draft)
+    if (!signal.aborted) navigate(`/transactions/${id}`)
   }
 
   return (

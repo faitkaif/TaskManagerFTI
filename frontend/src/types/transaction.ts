@@ -12,5 +12,5 @@ export type Transaction = {
   paymentMethod: PaymentMethod
 }
 
-// Пользователь заполняет поля операции, а id создаёт приложение.
+// id и владелец назначаются базой, а не формой.
 export type TransactionDraft = Omit<Transaction, 'id'>

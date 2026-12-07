@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useCategories } from '../hooks/useCategories'
+import { useTransactionMutation } from '../hooks/useTransactionMutation'
 import type { TransactionDraft } from '../types/transaction'
 
 type TransactionFormProps = {
   initialValues: TransactionDraft
-  onSave: (draft: TransactionDraft) => void
+  onSave: (draft: TransactionDraft, signal: AbortSignal) => Promise<void>
   onCancel: () => void
 }
 
@@ -17,13 +18,13 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
     ...initialValues,
     amount: initialValues.amount === 0 ? '' : String(initialValues.amount),
   }))
-  const [error, setError] = useState('')
+  const { pending, error, setError, run } = useTransactionMutation()
 
   const { state, retry } = useCategories()
   const categories = state.status === 'success' ? state.categories : []
   const canSave = categories.some(category => category.id === draft.category)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const title = draft.title.trim()
 
@@ -49,27 +50,27 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
       return
     }
 
-    setError('')
-    onSave({ ...draft, title, description: draft.description.trim(), amount })
+    await run(signal => onSave({ ...draft, title, description: draft.description.trim(), amount }, signal),
+      'Не удалось сохранить операцию.')
   }
 
   return (
-    <form className="transaction-form" onSubmit={handleSubmit} noValidate>
+    <form className="transaction-form" onSubmit={handleSubmit} aria-busy={pending} noValidate>
       <p className="form-hint">Поля со звёздочкой обязательны.</p>
       <label htmlFor="transaction-title">Название *</label>
-      <input id="transaction-title" value={draft.title} required
+      <input id="transaction-title" value={draft.title} required disabled={pending}
         onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
 
       <label htmlFor="transaction-description">Описание</label>
-      <textarea id="transaction-description" rows={3} value={draft.description}
+      <textarea id="transaction-description" rows={3} value={draft.description} disabled={pending}
         onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
 
       <label htmlFor="transaction-amount">Сумма, ₽ *</label>
-      <input id="transaction-amount" type="number" step="any" required value={draft.amount}
+      <input id="transaction-amount" type="number" step="any" required value={draft.amount} disabled={pending}
         onChange={(event) => setDraft({ ...draft, amount: event.target.value })} />
 
       <label htmlFor="transaction-type">Тип операции *</label>
-      <select id="transaction-type" value={draft.type} required onChange={(event) => {
+      <select id="transaction-type" value={draft.type} required disabled={pending} onChange={(event) => {
         const type = event.target.value
         if (type === 'expense' || type === 'income') setDraft({ ...draft, type })
       }}>
@@ -79,7 +80,7 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
 
       <label htmlFor="transaction-category">Категория *</label>
       <select id="transaction-category" value={canSave ? draft.category : ''} required
-        disabled={categories.length === 0}
+        disabled={pending || categories.length === 0}
         onChange={(event) => setDraft({ ...draft, category: event.target.value })}>
         <option value="">Выберите категорию</option>
         {categories.map(category => (
@@ -93,17 +94,17 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
         <p role="status">Сохранённая категория «{draft.category}» недоступна. Выберите категорию из справочника.</p>
       )}
       {state.status !== 'loading' && (
-        <button className="btn-secondary" type="button" onClick={retry}>
+        <button className="btn-secondary" type="button" onClick={retry} disabled={pending}>
           {state.status === 'error' ? 'Повторить' : 'Обновить справочник'}
         </button>
       )}
 
       <label htmlFor="transaction-date">Дата *</label>
-      <input id="transaction-date" type="date" value={draft.date} required
+      <input id="transaction-date" type="date" value={draft.date} required disabled={pending}
         onChange={(event) => setDraft({ ...draft, date: event.target.value })} />
 
       <label htmlFor="transaction-payment">Способ оплаты *</label>
-      <select id="transaction-payment" value={draft.paymentMethod} required onChange={(event) => {
+      <select id="transaction-payment" value={draft.paymentMethod} required disabled={pending} onChange={(event) => {
         const paymentMethod = event.target.value
         if (paymentMethod === 'card' || paymentMethod === 'cash' || paymentMethod === 'transfer') {
           setDraft({ ...draft, paymentMethod })
@@ -116,8 +117,10 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
 
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions">
-        <button className="btn-primary" type="submit" disabled={!canSave}>Сохранить</button>
-        <button className="btn-secondary" type="button" onClick={onCancel}>Отмена</button>
+        <button className="btn-primary" type="submit" disabled={pending || !canSave}>
+          {pending ? 'Сохранение…' : 'Сохранить'}
+        </button>
+        <button className="btn-secondary" type="button" onClick={onCancel} disabled={pending}>Отмена</button>
       </div>
     </form>
   )

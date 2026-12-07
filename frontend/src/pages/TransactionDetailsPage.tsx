@@ -1,13 +1,19 @@
 import { Link, useNavigate, useParams } from 'react-router'
+import { useTransactionMutation } from '../hooks/useTransactionMutation'
 import type { Transaction } from '../types/transaction'
 
 type TransactionDetailsPageProps = {
   transactions: Transaction[]
-  onDelete: (id: string) => void
+  onDelete: (id: string) => Promise<void>
 }
 
-export function TransactionDetailsPage({ transactions, onDelete }: TransactionDetailsPageProps) {
+export function TransactionDetailsPage(props: TransactionDetailsPageProps) {
   const { id } = useParams()
+  return <TransactionDetails key={id} id={id} {...props} />
+}
+
+function TransactionDetails({ id, transactions, onDelete }: TransactionDetailsPageProps & { id: string | undefined }) {
+  const { pending, error, run } = useTransactionMutation()
   const navigate = useNavigate()
   const transaction = transactions.find((item) => item.id === id)
 
@@ -64,14 +70,18 @@ export function TransactionDetailsPage({ transactions, onDelete }: TransactionDe
         </div>
       </div>
 
+      {error && <p className="form-error" role="alert">{error}</p>}
       <div className="details-actions">
-        <Link to={`/transactions/${transaction.id}/edit`} className="btn-primary">Редактировать</Link>
-        <button type="button" className="btn-danger" onClick={() => {
-          if (window.confirm(`Удалить операцию «${transaction.title}»?`)) {
-            onDelete(transaction.id)
-            navigate('/transactions', { replace: true })
-          }
-        }}>Удалить</button>
+        {pending
+          ? <button type="button" className="btn-primary" disabled>Редактировать</button>
+          : <Link to={`/transactions/${transaction.id}/edit`} className="btn-primary">Редактировать</Link>}
+        <button type="button" className="btn-danger" disabled={pending} onClick={() => {
+          if (!window.confirm(`Удалить операцию «${transaction.title}»?`)) return
+          void run(async signal => {
+            await onDelete(transaction.id)
+            if (!signal.aborted) navigate('/transactions', { replace: true })
+          }, 'Не удалось удалить операцию.')
+        }}>{pending ? 'Удаление…' : 'Удалить'}</button>
         <Link to="/transactions" className="btn-secondary">← К списку операций</Link>
       </div>
     </section>
