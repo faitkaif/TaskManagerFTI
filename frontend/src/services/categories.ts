@@ -1,3 +1,4 @@
+import { getSupabase } from '../lib/supabase'
 import type { Category } from '../types/category'
 
 function isCategory(value: unknown): value is Category {
@@ -8,10 +9,14 @@ function isCategory(value: unknown): value is Category {
 }
 
 export async function loadCategories(signal: AbortSignal): Promise<Category[]> {
-  const response = await fetch(import.meta.env.BASE_URL + 'demo/categories.json', { signal, cache: 'no-store' })
-  if (!response.ok) throw new Error(`Ошибка загрузки категорий (HTTP ${response.status}).`)
+  const { data, error } = await getSupabase()
+    .from('categories')
+    .select('id, name')
+    .order('name')
+    .abortSignal(signal)
+  signal.throwIfAborted()
+  if (error) throw new Error(error.message)
 
-  const data: unknown = await response.json()
   if (!Array.isArray(data) || !data.every(isCategory)) {
     throw new Error('Неверная структура справочника категорий.')
   }

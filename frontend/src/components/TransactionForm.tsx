@@ -92,8 +92,10 @@ export function TransactionForm({ initialValues, onSave, onCancel }: Transaction
       {state.status === 'success' && draft.category && !canSave && (
         <p role="status">Сохранённая категория «{draft.category}» недоступна. Выберите категорию из справочника.</p>
       )}
-      {state.status !== 'loading' && categories.length === 0 && (
-        <button className="btn-secondary" type="button" onClick={retry}>Повторить</button>
+      {state.status !== 'loading' && (
+        <button className="btn-secondary" type="button" onClick={retry}>
+          {state.status === 'error' ? 'Повторить' : 'Обновить справочник'}
+        </button>
       )}
 
       <label htmlFor="transaction-date">Дата *</label>
