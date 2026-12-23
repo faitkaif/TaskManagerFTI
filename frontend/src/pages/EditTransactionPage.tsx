@@ -1,45 +1,36 @@
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
+import { SavedRecovery } from '../components/SavedRecovery'
 import { TransactionForm } from '../components/TransactionForm'
-import type { Transaction, TransactionDraft } from '../types/transaction'
+import { TransactionLoadState } from '../components/TransactionLoadState'
+import { useSavedTransaction } from '../hooks/useSavedTransaction'
+import { useTransaction } from '../hooks/useTransaction'
+import { updateTransaction } from '../services/transactions'
 
-type EditTransactionPageProps = {
-  transactions: Transaction[]
-  onUpdate: (id: string, draft: TransactionDraft) => Promise<void>
+export function EditTransactionPage() {
+  const { id = '' } = useParams()
+  return <EditTransaction key={id} id={id} />
 }
 
-export function EditTransactionPage({ transactions, onUpdate }: EditTransactionPageProps) {
-  const { id } = useParams()
+function EditTransaction({ id }: { id: string }) {
   const navigate = useNavigate()
-  const transaction = transactions.find((item) => item.id === id)
+  const { state, retry } = useTransaction(id)
+  const { saved, confirm } = useSavedTransaction()
 
-  if (!transaction) {
-    return (
-      <section className="card transaction-not-found">
-        <h1>Операция не найдена</h1>
-        <Link to="/transactions" className="btn-secondary">К списку операций</Link>
-      </section>
-    )
-  }
-
-  const initialValues: TransactionDraft = {
-    title: transaction.title,
-    description: transaction.description,
-    amount: transaction.amount,
-    type: transaction.type,
-    category: transaction.category,
-    date: transaction.date,
-    paymentMethod: transaction.paymentMethod,
-  }
+  if (state.status !== 'ready') return <TransactionLoadState id={id} state={state} onRetry={retry} />
+  const { title, description, amount, type, category, date, paymentMethod } = state.transaction
+  const initialValues = { title, description, amount, type, category, date, paymentMethod }
 
   return (
     <section className="card form-page">
       <h1>Редактирование операции</h1>
-      <TransactionForm key={transaction.id} initialValues={initialValues}
-        onSave={async (draft, signal) => {
-          await onUpdate(transaction.id, draft)
-          if (!signal.aborted) navigate(`/transactions/${transaction.id}`)
-        }}
-        onCancel={() => navigate(`/transactions/${transaction.id}`)} />
+      {saved
+        ? <SavedRecovery error={saved.error} onRetry={() => confirm(saved.id)} />
+        : <TransactionForm initialValues={initialValues}
+            onSave={async draft => {
+              await updateTransaction(id, draft)
+              await confirm(id)
+            }}
+            onCancel={() => navigate(`/transactions/${id}`)} />}
     </section>
   )
 }

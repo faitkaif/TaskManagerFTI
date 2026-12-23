@@ -418,8 +418,7 @@ a:focus-visible, button:focus-visible {
 
 .transaction-form input,
 .transaction-form select,
-.transaction-form textarea,
-.filter-bar select {
+.transaction-form textarea {
   width: 100%;
   min-width: 0;
   padding: 10px 12px;
@@ -437,14 +436,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 
 .form-error { color: #991b1b; background: #fef2f2; padding: 12px; border-radius: 6px; }
-.form-actions, .details-actions, .filter-bar {
+.form-actions, .details-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 .form-actions { margin-top: 12px; }
-.filter-bar select { width: auto; max-width: 100%; }
 button { font: inherit; cursor: pointer; }
 .btn-danger {
   padding: 10px 18px;
@@ -459,3 +457,24 @@ button { font: inherit; cursor: pointer; }
   .form-page { padding: 20px 16px; }
   .transaction-card-footer { flex-wrap: wrap; gap: 8px; }
 }
+
+.filters-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+  margin-bottom: 20px;
+}
+.filters-field { display: grid; gap: 6px; min-width: 0; }
+.filters-field label { font-weight: 600; }
+.filters-field input, .filters-field select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  background: white;
+  font: inherit;
+}
+.filters-form .form-actions { margin-top: 0; }
+.transaction-list.is-stale { opacity: 0.55; }

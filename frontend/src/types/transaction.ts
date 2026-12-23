@@ -7,10 +7,12 @@ export type Transaction = {
   description: string
   amount: number
   type: TransactionType
+  // id категории из справочника; categoryName приходит из вложенного select.
   category: string
+  categoryName: string
   date: string
   paymentMethod: PaymentMethod
 }
 
-// id и владелец назначаются базой, а не формой.
-export type TransactionDraft = Omit<Transaction, 'id'>
+// id, владелец и название категории назначаются базой, а не формой.
+export type TransactionDraft = Omit<Transaction, 'id' | 'categoryName'>

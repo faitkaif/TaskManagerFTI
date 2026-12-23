@@ -1,31 +1,21 @@
 import { Link, useNavigate, useParams } from 'react-router'
+import { TransactionLoadState } from '../components/TransactionLoadState'
+import { useTransaction } from '../hooks/useTransaction'
 import { useTransactionMutation } from '../hooks/useTransactionMutation'
-import type { Transaction } from '../types/transaction'
+import { deleteTransaction } from '../services/transactions'
 
-type TransactionDetailsPageProps = {
-  transactions: Transaction[]
-  onDelete: (id: string) => Promise<void>
+export function TransactionDetailsPage() {
+  const { id = '' } = useParams()
+  return <TransactionDetails key={id} id={id} />
 }
 
-export function TransactionDetailsPage(props: TransactionDetailsPageProps) {
-  const { id } = useParams()
-  return <TransactionDetails key={id} id={id} {...props} />
-}
-
-function TransactionDetails({ id, transactions, onDelete }: TransactionDetailsPageProps & { id: string | undefined }) {
+function TransactionDetails({ id }: { id: string }) {
   const { pending, error, run } = useTransactionMutation()
   const navigate = useNavigate()
-  const transaction = transactions.find((item) => item.id === id)
+  const { state, retry } = useTransaction(id)
 
-  if (!transaction) {
-    return (
-      <section className="card transaction-not-found">
-        <h1>Операция не найдена</h1>
-        <p>Запись с идентификатором <code>{id}</code> отсутствует или была удалена.</p>
-        <Link to="/transactions" className="btn-secondary">← К списку операций</Link>
-      </section>
-    )
-  }
+  if (state.status !== 'ready') return <TransactionLoadState id={id} state={state} onRetry={retry} />
+  const { transaction } = state
 
   const isIncome = transaction.type === 'income'
   const typeLabel = isIncome ? 'Доход' : 'Расход'
@@ -40,7 +30,7 @@ function TransactionDetails({ id, transactions, onDelete }: TransactionDetailsPa
     <section className="card transaction-details-card">
       <div className="details-header">
         <span className={`transaction-type-badge ${transaction.type}`}>{typeLabel}</span>
-        <span className="transaction-category-badge">{transaction.category}</span>
+        <span className="transaction-category-badge">{transaction.categoryName}</span>
         <span className="details-id">ID: {transaction.id}</span>
       </div>
 
@@ -58,7 +48,7 @@ function TransactionDetails({ id, transactions, onDelete }: TransactionDetailsPa
         </div>
         <div className="details-item">
           <span className="details-label">Категория:</span>
-          <span className="details-value">{transaction.category}</span>
+          <span className="details-value">{transaction.categoryName}</span>
         </div>
         <div className="details-item">
           <span className="details-label">Дата проведения:</span>
@@ -78,7 +68,7 @@ function TransactionDetails({ id, transactions, onDelete }: TransactionDetailsPa
         <button type="button" className="btn-danger" disabled={pending} onClick={() => {
           if (!window.confirm(`Удалить операцию «${transaction.title}»?`)) return
           void run(async signal => {
-            await onDelete(transaction.id)
+            await deleteTransaction(transaction.id)
             if (!signal.aborted) navigate('/transactions', { replace: true })
           }, 'Не удалось удалить операцию.')
         }}>{pending ? 'Удаление…' : 'Удалить'}</button>

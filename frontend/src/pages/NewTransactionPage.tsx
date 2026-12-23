@@ -1,29 +1,27 @@
 import { useNavigate } from 'react-router'
+import { SavedRecovery } from '../components/SavedRecovery'
 import { TransactionForm } from '../components/TransactionForm'
+import { useSavedTransaction } from '../hooks/useSavedTransaction'
+import { createTransaction } from '../services/transactions'
 import type { TransactionDraft } from '../types/transaction'
-
-type NewTransactionPageProps = {
-  onCreate: (draft: TransactionDraft) => Promise<string>
-}
 
 const emptyTransaction: TransactionDraft = {
   title: '', description: '', amount: 0, type: 'expense',
   category: '', date: '', paymentMethod: 'card',
 }
 
-export function NewTransactionPage({ onCreate }: NewTransactionPageProps) {
+export function NewTransactionPage() {
   const navigate = useNavigate()
-
-  async function handleSave(draft: TransactionDraft, signal: AbortSignal) {
-    const id = await onCreate(draft)
-    if (!signal.aborted) navigate(`/transactions/${id}`)
-  }
+  const { saved, confirm } = useSavedTransaction()
 
   return (
     <section className="card form-page">
       <h1>Создание операции</h1>
-      <TransactionForm initialValues={emptyTransaction} onSave={handleSave}
-        onCancel={() => navigate('/transactions')} />
+      {saved
+        ? <SavedRecovery error={saved.error} onRetry={() => confirm(saved.id)} />
+        : <TransactionForm initialValues={emptyTransaction}
+            onSave={async draft => confirm(await createTransaction(draft))}
+            onCancel={() => navigate('/transactions')} />}
     </section>
   )
 }

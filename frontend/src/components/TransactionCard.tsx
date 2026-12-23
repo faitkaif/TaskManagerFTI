@@ -14,7 +14,7 @@ export function TransactionCard({ transaction }: TransactionCardProps) {
     <article className={`transaction-card ${transaction.type}`}>
       <div className="transaction-card-header">
         <span className={`transaction-type-badge ${transaction.type}`}>{typeLabel}</span>
-        <span className="transaction-category-badge">{transaction.category}</span>
+        <span className="transaction-category-badge">{transaction.categoryName}</span>
       </div>
       <h2 className="transaction-card-title">
         <Link to={`/transactions/${transaction.id}`}>{transaction.title}</Link>

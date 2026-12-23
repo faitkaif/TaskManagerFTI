@@ -1,11 +1,42 @@
 import { getSupabase } from '../lib/supabase'
-import type { Transaction, TransactionDraft } from '../types/transaction'
+import type { Transaction, TransactionDraft, TransactionType } from '../types/transaction'
 
-const columns = 'id, title, description, amount, type, category_id, date, payment_method'
+export type TransactionFilters = {
+  query: string
+  type: 'all' | TransactionType
+  categoryId: 'all' | string
+}
 
-type TransactionRow = Omit<Transaction, 'category' | 'paymentMethod'> & {
+export const emptyTransactionFilters: TransactionFilters = { query: '', type: 'all', categoryId: 'all' }
+
+export const maxQueryLength = 100
+
+export function hasFilters(filters: TransactionFilters) {
+  return filters.query !== '' || filters.type !== 'all' || filters.categoryId !== 'all'
+}
+
+// Один select для списка, карточки и перечитывания после записи.
+const columns = 'id, title, description, amount, type, category_id, date, payment_method, categories(id, name)'
+
+type TransactionRow = {
+  id: string
+  title: string
+  description: string
+  amount: number
+  type: TransactionType
   category_id: string
+  date: string
   payment_method: Transaction['paymentMethod']
+  categories: { id: string; name: string } | null
+}
+
+function fromRow(row: TransactionRow): Transaction {
+  if (!row.categories) throw new Error(`У операции ${row.id} нет связанной категории.`)
+  return {
+    id: row.id, title: row.title, description: row.description, amount: Number(row.amount),
+    type: row.type, category: row.category_id, categoryName: row.categories.name,
+    date: row.date, paymentMethod: row.payment_method,
+  }
 }
 
 function toWrite(draft: TransactionDraft) {
@@ -15,28 +46,63 @@ function toWrite(draft: TransactionDraft) {
   }
 }
 
-export async function loadTransactions(signal: AbortSignal): Promise<Transaction[]> {
-  const { data, error } = await getSupabase().from('transactions').select(columns)
-    .order('created_at', { ascending: false }).order('id').abortSignal(signal)
-    .overrideTypes<TransactionRow[], { merge: false }>()
+function writeError(action: string, error: { code?: string; message: string }) {
+  if (error.code === '23503') {
+    return new Error(`${action}: выбранной категории нет в справочнике. Обновите справочник и выберите другую категорию.`)
+  }
+  return new Error(`${action}: ${error.message}`)
+}
+
+// В ilike «%» и «_» — шаблоны, «\» — экранирование. PostgREST дополнительно
+// превращает «*» в «%», поэтому «*» заменяем на «_» и уточняем регулярным выражением.
+function likePattern(query: string) {
+  return `%${query.replace(/[\\%_]/g, '\\$&').replaceAll('*', '_')}%`
+}
+
+function regexLiteral(query: string) {
+  return query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+export async function loadTransactions(filters: TransactionFilters, signal: AbortSignal): Promise<Transaction[]> {
+  let request = getSupabase().from('transactions').select(columns)
+  const query = filters.query.trim().slice(0, maxQueryLength)
+  if (query) {
+    request = request.ilike('title', likePattern(query))
+    if (query.includes('*')) request = request.filter('title', 'imatch', regexLiteral(query))
+  }
+  if (filters.type !== 'all') request = request.eq('type', filters.type)
+  if (filters.categoryId !== 'all') request = request.eq('category_id', filters.categoryId)
+
+  const { data, error } = await request.order('created_at', { ascending: false }).order('id')
+    .abortSignal(signal).overrideTypes<TransactionRow[], { merge: false }>()
   signal.throwIfAborted()
   if (error) throw new Error(error.message)
-  return data.map(({ category_id, payment_method, ...fields }) => ({
-    ...fields, category: category_id, paymentMethod: payment_method,
-  }))
+  return data.map(fromRow)
+}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// null — записи нет (или id не похож на UUID); ошибка сети — исключение.
+export async function loadTransaction(id: string, signal: AbortSignal): Promise<Transaction | null> {
+  if (!uuid.test(id)) return null
+  const { data, error } = await getSupabase().from('transactions').select(columns).eq('id', id)
+    .abortSignal(signal).maybeSingle<TransactionRow>()
+  signal.throwIfAborted()
+  if (error) throw new Error(error.message)
+  return data ? fromRow(data) : null
 }
 
 export async function createTransaction(draft: TransactionDraft): Promise<string> {
   const { data, error } = await getSupabase().from('transactions')
     .insert(toWrite(draft)).select('id').single<{ id: string }>()
-  if (error) throw new Error(`Не удалось создать операцию: ${error.message}`)
+  if (error) throw writeError('Не удалось создать операцию', error)
   return data.id
 }
 
 export async function updateTransaction(id: string, draft: TransactionDraft): Promise<void> {
   const { data, error } = await getSupabase().from('transactions')
     .update(toWrite(draft)).eq('id', id).select('id').maybeSingle()
-  if (error) throw new Error(`Не удалось изменить операцию: ${error.message}`)
+  if (error) throw writeError('Не удалось изменить операцию', error)
   if (!data) throw new Error('Операция недоступна.')
 }
 
