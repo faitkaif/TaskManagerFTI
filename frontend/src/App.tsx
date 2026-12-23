@@ -10,6 +10,7 @@ import { TransactionDetailsPage } from './pages/TransactionDetailsPage'
 import { NewTransactionPage } from './pages/NewTransactionPage'
 import { EditTransactionPage } from './pages/EditTransactionPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { SummaryPage } from './pages/SummaryPage'
 import './App.css'
 
 // Компонент получает key = id пользователя: при смене сессии фильтры и данные сбрасываются.
@@ -19,6 +20,7 @@ function PersonalTransactions() {
     <Routes>
       <Route index element={<TransactionsPage filters={filters} onFiltersChange={setFilters} />} />
       <Route path="new" element={<NewTransactionPage />} />
+      <Route path="summary" element={<SummaryPage />} />
       <Route path=":id" element={<TransactionDetailsPage />} />
       <Route path=":id/edit" element={<EditTransactionPage />} />
       <Route path="*" element={<NotFoundPage />} />

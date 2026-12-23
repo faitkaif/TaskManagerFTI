@@ -50,6 +50,9 @@ export function AppLayout({ auth }: { auth: AuthState }) {
               <NavLink to="/transactions/new" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
                 Создать
               </NavLink>
+              <NavLink to="/transactions/summary" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
+                Сводка
+              </NavLink>
             </nav>
             <AccountControls key={auth.session.user.id} email={auth.session.user.email} />
           </>

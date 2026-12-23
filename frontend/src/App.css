@@ -478,3 +478,13 @@ button { font: inherit; cursor: pointer; }
 }
 .filters-form .form-actions { grid-column: 1 / -1; margin-top: 0; }
 .transaction-list.is-stale { opacity: 0.55; }
+
+/* ЛР 8: экран сводки */
+.summary-panel { display: grid; gap: 16px; }
+.summary-month { margin: 0 0 12px; font-size: 1.2rem; color: #0f172a; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 0; }
+.summary-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; overflow-wrap: anywhere; }
+.summary-item dt { color: #64748b; font-size: 0.9rem; }
+.summary-item dd { margin: 4px 0 0; font-size: 1.3rem; font-weight: 600; color: #0f172a; }
+.summary-item.income dd { color: #059669; }
+.summary-item.expense dd { color: #dc2626; }
