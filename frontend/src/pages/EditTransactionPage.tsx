@@ -26,9 +26,9 @@ function EditTransaction({ id }: { id: string }) {
       {saved
         ? <SavedRecovery error={saved.error} onRetry={() => confirm(saved.id)} />
         : <TransactionForm initialValues={initialValues}
-            onSave={async draft => {
+            onSave={async (draft, signal) => {
               await updateTransaction(id, draft)
-              await confirm(id)
+              if (!signal.aborted) await confirm(id)
             }}
             onCancel={() => navigate(`/transactions/${id}`)} />}
     </section>

@@ -476,5 +476,5 @@ button { font: inherit; cursor: pointer; }
   background: white;
   font: inherit;
 }
-.filters-form .form-actions { margin-top: 0; }
+.filters-form .form-actions { grid-column: 1 / -1; margin-top: 0; }
 .transaction-list.is-stale { opacity: 0.55; }

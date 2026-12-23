@@ -20,7 +20,10 @@ export function NewTransactionPage() {
       {saved
         ? <SavedRecovery error={saved.error} onRetry={() => confirm(saved.id)} />
         : <TransactionForm initialValues={emptyTransaction}
-            onSave={async draft => confirm(await createTransaction(draft))}
+            onSave={async (draft, signal) => {
+              const id = await createTransaction(draft)
+              if (!signal.aborted) await confirm(id)
+            }}
             onCancel={() => navigate('/transactions')} />}
     </section>
   )
