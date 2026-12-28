@@ -3,7 +3,8 @@ import { NavLink, Outlet } from 'react-router'
 import type { AuthState } from '../hooks/useAuth'
 import { getSupabase } from '../lib/supabase'
 
-function AccountControls({ email }: { email?: string }) {
+// onSignedOut — обычный выход удаляет и черновик, сохранённый после 401.
+function AccountControls({ email, onSignedOut }: { email?: string; onSignedOut: () => void }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
@@ -14,6 +15,7 @@ function AccountControls({ email }: { email?: string }) {
     try {
       const { error } = await getSupabase().auth.signOut({ scope: 'local' })
       if (error) throw error
+      onSignedOut()
     } catch (cause) {
       setError(cause instanceof Error ? `Не удалось выйти: ${cause.message}` : 'Не удалось выйти. Попробуйте ещё раз.')
     } finally {
@@ -34,7 +36,7 @@ function AccountControls({ email }: { email?: string }) {
   )
 }
 
-export function AppLayout({ auth }: { auth: AuthState }) {
+export function AppLayout({ auth, onSignedOut }: { auth: AuthState; onSignedOut: () => void }) {
   return (
     <div className="tracker-layout app">
       <header className="tracker-header">
@@ -54,7 +56,7 @@ export function AppLayout({ auth }: { auth: AuthState }) {
                 Сводка
               </NavLink>
             </nav>
-            <AccountControls key={auth.session.user.id} email={auth.session.user.email} />
+            <AccountControls key={auth.session.user.id} email={auth.session.user.email} onSignedOut={onSignedOut} />
           </>
         )}
       </header>

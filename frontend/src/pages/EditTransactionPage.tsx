@@ -18,7 +18,7 @@ function EditTransaction({ id }: { id: string }) {
 
   if (state.status !== 'ready') return <TransactionLoadState id={id} state={state} onRetry={retry} />
   const { title, description, amount, type, category, date, paymentMethod } = state.transaction
-  const initialValues = { title, description, amount, type, category, date, paymentMethod }
+  const initialValues = { title, description, amount: String(amount), type, category, date, paymentMethod }
 
   return (
     <section className="card form-page">

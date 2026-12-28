@@ -1,114 +1,111 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { emptyTransactionFilters, loadTransactions } from '../services/transactions'
-import { getTransactionSummary, type TransactionSummary } from '../services/summary'
-import type { Transaction } from '../types/transaction'
+import { SessionExpired } from '../components/SessionExpired'
+import { ApiError, type FieldErrors } from '../lib/api'
+import { getTransactionSummary, type SummaryPeriod, type TransactionSummary } from '../services/summary'
 
-type ListState =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; transactions: Transaction[] }
-
-// Результат привязан к списку, по которому считался: новый список — старых чисел нет.
-type SummaryState =
-  | { status: 'idle' }
-  | { status: 'pending' }
-  | { status: 'success'; summary: TransactionSummary; month: string }
-  | { status: 'error'; message: string }
+// Результат привязан к объекту запроса: новый запрос — старых чисел нет, устаревший ответ отбрасывается.
+type SummaryResult =
+  | { request: SummaryPeriod; status: 'success'; summary: TransactionSummary }
+  | { request: SummaryPeriod; status: 'error'; message: string; expired: boolean; fields: FieldErrors }
 
 const money = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-function monthLabel(date: Date) {
-  return date.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })
+// Локальная дата YYYY-MM-DD: toISOString дал бы UTC и ночью 1-го числа прошлый месяц.
+function localDate(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-export function SummaryPage() {
-  const [attempt, setAttempt] = useState(0)
-  const [list, setList] = useState<ListState>({ status: 'loading' })
-  const [summary, setSummary] = useState<SummaryState>({ status: 'idle' })
-  const requestRef = useRef<AbortController | null>(null)
+function currentMonth(): SummaryPeriod {
+  const now = new Date()
+  return {
+    from: localDate(new Date(now.getFullYear(), now.getMonth(), 1)),
+    to: localDate(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+  }
+}
 
-  // Все операции пользователя без фильтров списка; каждая загрузка сбрасывает сводку.
+const formatDate = (date: string) => date.split('-').reverse().join('.')
+
+export function SummaryPage({ accessToken }: { accessToken: string }) {
+  const [period, setPeriod] = useState(currentMonth)
+  const [request, setRequest] = useState(period)
+  const [result, setResult] = useState<SummaryResult | null>(null)
+  const [inputErrors, setInputErrors] = useState<FieldErrors>({})
+  // Токен читается в момент запроса: refresh сессии не перезапускает и не прерывает загрузку.
+  const load = useEffectEvent((range: SummaryPeriod, signal: AbortSignal) =>
+    getTransactionSummary(range, accessToken, signal))
+
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    loadTransactions(emptyTransactionFilters, signal).then(transactions => {
-      if (!signal.aborted) setList({ status: 'ready', transactions })
+    load(request, signal).then(summary => {
+      if (!signal.aborted) setResult({ request, status: 'success', summary })
     }, (error: unknown) => {
-      if (!signal.aborted) setList({ status: 'error', message: error instanceof Error ? error.message : 'Ошибка сети.' })
+      if (signal.aborted) return
+      setResult({
+        request, status: 'error',
+        message: error instanceof Error ? error.message : 'Не удалось получить сводку.',
+        expired: error instanceof ApiError && error.status === 401,
+        fields: error instanceof ApiError && error.fields ? error.fields : {},
+      })
     })
     return () => controller.abort()
-  }, [attempt])
+  }, [request])
 
-  // Уход с экрана отменяет незавершённый расчёт.
-  useEffect(() => () => requestRef.current?.abort(), [])
+  const pending = result?.request !== request
+  const serverErrors = !pending && result.status === 'error' ? result.fields : {}
+  const errors = { ...serverErrors, ...inputErrors }
 
-  function reload() {
-    requestRef.current?.abort()
-    requestRef.current = null
-    setSummary({ status: 'idle' })
-    setList({ status: 'loading' })
-    setAttempt(value => value + 1)
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const found: FieldErrors = {}
+    if (!period.from) found.from = 'Укажите начало периода.'
+    if (!period.to) found.to = 'Укажите конец периода.'
+    else if (period.from && period.from > period.to) found.to = 'Конец периода раньше начала.'
+    setInputErrors(found)
+    // Новый объект — новый запрос, даже если период не изменился.
+    if (Object.keys(found).length === 0) setRequest({ ...period })
   }
 
-  async function calculate() {
-    if (list.status !== 'ready' || requestRef.current) return
-    const controller = new AbortController()
-    requestRef.current = controller
-    setSummary({ status: 'pending' })
-    try {
-      const month = monthLabel(new Date())
-      const result = await getTransactionSummary(list.transactions, controller.signal)
-      setSummary({ status: 'success', summary: result, month })
-    } catch (error) {
-      if (controller.signal.aborted) return
-      setSummary({ status: 'error', message: error instanceof Error ? error.message : 'Не удалось рассчитать сводку.' })
-    } finally {
-      if (requestRef.current === controller) requestRef.current = null
-    }
+  function dateField(name: 'from' | 'to', label: string) {
+    const id = `summary-${name}`
+    const message = Object.hasOwn(errors, name) ? errors[name] : ''
+    return (
+      <div className="filters-field">
+        <label htmlFor={id}>{label}</label>
+        <input id={id} type="date" value={period[name]} required
+          aria-invalid={message ? true : undefined} aria-describedby={message ? `${id}-error` : undefined}
+          onChange={event => setPeriod(previous => ({ ...previous, [name]: event.target.value }))} />
+        {message && <small id={`${id}-error`} className="form-error">{message}</small>}
+      </div>
+    )
   }
 
-  let listContent
-  if (list.status === 'loading') {
-    listContent = <p role="status">Загружаем операции…</p>
-  } else if (list.status === 'error') {
-    listContent = (
-      <div className="card" role="alert">
-        <p>Не удалось загрузить операции. {list.message}</p>
-        <button type="button" className="btn-secondary" onClick={reload}>Повторить загрузку</button>
+  let content
+  if (pending) {
+    content = <p role="status" className="form-hint">Считаем сводку на сервере…</p>
+  } else if (result.status === 'error') {
+    content = result.expired ? <SessionExpired /> : (
+      <div className="form-error" role="alert">
+        <p>Не удалось получить сводку. {result.message}</p>
+        <button type="button" className="btn-secondary" onClick={() => setRequest({ ...request })}>Повторить</button>
       </div>
     )
   } else {
-    const count = list.transactions.length
-    listContent = (
-      <div className="card summary-panel">
+    const { summary } = result
+    content = (
+      <div role="status">
+        <h2 className="summary-month">Сводка за {formatDate(summary.from)} — {formatDate(summary.to)}</h2>
         <p className="form-hint">
-          {count === 0 ? 'Операций пока нет — сводка будет нулевой.' : `Загружено операций: ${count}.`}
-          {' '}Сервер учтёт только записи текущего месяца.
+          {summary.count === 0 ? 'Операций за период нет.' : `Учтено операций: ${summary.count}.`}
         </p>
-        <div className="form-actions">
-          <button type="button" className="btn-primary" disabled={summary.status === 'pending'} onClick={calculate}>
-            {summary.status === 'pending' ? 'Считаем…' : 'Рассчитать'}
-          </button>
-          <button type="button" className="btn-secondary" disabled={summary.status === 'pending'} onClick={reload}>
-            Обновить операции
-          </button>
-        </div>
-        {summary.status === 'idle' && <p role="status" className="form-hint">Сводка ещё не рассчитана.</p>}
-        {summary.status === 'pending' && <p role="status" className="form-hint">Отправляем данные в API…</p>}
-        {summary.status === 'error' && <p role="alert" className="form-error">{summary.message}</p>}
-        {summary.status === 'success' && (
-          <div role="status">
-            <h2 className="summary-month">Сводка за {summary.month}</h2>
-            <dl className="summary-grid">
-              <div className="summary-item income"><dt>Доходы</dt><dd>{money.format(summary.summary.income)}</dd></div>
-              <div className="summary-item expense"><dt>Расходы</dt><dd>{money.format(summary.summary.expense)}</dd></div>
-              <div className={summary.summary.balance < 0 ? 'summary-item expense' : 'summary-item'}>
-                <dt>Баланс</dt><dd>{money.format(summary.summary.balance)}</dd>
-              </div>
-            </dl>
+        <dl className="summary-grid">
+          <div className="summary-item income"><dt>Доходы</dt><dd>{money.format(summary.income)}</dd></div>
+          <div className="summary-item expense"><dt>Расходы</dt><dd>{money.format(summary.expense)}</dd></div>
+          <div className={summary.balance < 0 ? 'summary-item expense' : 'summary-item'}>
+            <dt>Баланс</dt><dd>{money.format(summary.balance)}</dd>
           </div>
-        )}
+        </dl>
       </div>
     )
   }
@@ -118,11 +115,22 @@ export function SummaryPage() {
       <div className="page-header">
         <div>
           <h1>Сводка</h1>
-          <p className="page-subtitle">Доходы, расходы и баланс текущего месяца — расчёт на сервере</p>
+          <p className="page-subtitle">Доходы, расходы и баланс за период — сервер считает по всем вашим операциям в базе</p>
         </div>
         <Link to="/transactions" className="btn-secondary">← К списку операций</Link>
       </div>
-      {listContent}
+      <div className="card summary-panel">
+        <form className="filters-form" onSubmit={submit} noValidate aria-busy={pending}>
+          {dateField('from', 'С даты')}
+          {dateField('to', 'По дату (включительно)')}
+          <div className="form-actions">
+            <button type="submit" className="btn-primary" disabled={pending}>
+              {pending ? 'Считаем…' : 'Пересчитать'}
+            </button>
+          </div>
+        </form>
+        {content}
+      </div>
     </section>
   )
 }

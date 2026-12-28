@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "0.0.0",
-  "description": "Expense Tracker API (ЛР 8)",
+  "description": "Expense Tracker API (ЛР 9): проверка пользователя через Supabase Auth, создание операций и сводка по БД под RLS",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
     "typecheck": "tsc --noEmit",
@@ -11,6 +11,7 @@
   },
   "type": "module",
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "cors": "^2.8.6",
     "express": "^5.3.0"
   },

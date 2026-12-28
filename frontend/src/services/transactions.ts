@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api'
 import { getSupabase } from '../lib/supabase'
 import type { Transaction, TransactionDraft, TransactionType } from '../types/transaction'
 
@@ -28,6 +29,18 @@ type TransactionRow = {
   date: string
   payment_method: Transaction['paymentMethod']
   categories: { id: string; name: string } | null
+}
+
+// Строка из ответа Node API приходит по сети без типов: проверяем форму перед fromRow.
+function isTransactionRow(value: unknown): value is TransactionRow {
+  if (!value || typeof value !== 'object') return false
+  const row = value as Record<string, unknown>
+  return typeof row.id === 'string' && typeof row.title === 'string' && typeof row.description === 'string'
+    && (typeof row.amount === 'number' || typeof row.amount === 'string')
+    && (row.type === 'expense' || row.type === 'income')
+    && typeof row.category_id === 'string' && typeof row.date === 'string'
+    && (row.payment_method === 'card' || row.payment_method === 'cash' || row.payment_method === 'transfer')
+    && typeof row.categories === 'object'
 }
 
 function fromRow(row: TransactionRow): Transaction {
@@ -92,11 +105,19 @@ export async function loadTransaction(id: string, signal: AbortSignal): Promise<
   return data ? fromRow(data) : null
 }
 
-export async function createTransaction(draft: TransactionDraft): Promise<string> {
-  const { data, error } = await getSupabase().from('transactions')
-    .insert(toWrite(draft)).select('id').single<{ id: string }>()
-  if (error) throw writeError('Не удалось создать операцию', error)
-  return data.id
+// Создание идёт React → Node → Supabase (ЛР 9): сервер проверяет токен и поля, владельца назначает сам.
+// Чтение, изменение и удаление по-прежнему обращаются к Supabase напрямую под RLS.
+export async function createTransaction(draft: TransactionDraft, accessToken: string, signal: AbortSignal): Promise<Transaction> {
+  const row = await apiFetch<unknown>('/api/transactions', accessToken, {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({
+      title: draft.title.trim(), description: draft.description.trim(), amount: draft.amount,
+      type: draft.type, category: draft.category, date: draft.date, paymentMethod: draft.paymentMethod,
+    }),
+  })
+  if (!isTransactionRow(row)) throw new Error('API вернул операцию в неожиданном формате.')
+  return fromRow(row)
 }
 
 export async function updateTransaction(id: string, draft: TransactionDraft): Promise<void> {

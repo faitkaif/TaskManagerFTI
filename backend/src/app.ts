@@ -1,31 +1,66 @@
 import express, { type ErrorRequestHandler } from 'express'
 import cors from 'cors'
-import { calculateTransactionSummary, localDate } from './summary.js'
-import { HttpError, parseSummaryBody } from './validation.js'
+import type { SupabaseSettings } from './config.js'
+import { authOf, requireUser } from './auth.js'
+import { createAuthClient, userClientFactory } from './supabase.js'
+import { mapSupabaseError } from './supabase-errors.js'
+import { parseCreateTransaction } from './transaction-input.js'
+import { parseSummaryRange } from './summary-range.js'
+import { loadSummaryItems } from './summary-loader.js'
+import { calculateTransactionSummary } from './summary.js'
+import { HttpError } from './validation.js'
 
-// Создание приложения отделено от listen: тесты запускают его на случайном порту.
-export function createApp(frontendOrigin: string) {
+export type AppOptions = SupabaseSettings & {
+  frontendOrigin: string
+}
+
+// Те же колонки, что выбирает frontend, — ответ POST сразу превращается в Transaction.
+const transactionColumns = 'id, title, description, amount, type, category_id, date, payment_method, categories(id, name)'
+
+// Создание приложения отделено от listen: тесты запускают его на случайном порту со своим Supabase.
+export function createApp(options: AppOptions) {
   const app = express()
+  const authenticate = requireUser(createAuthClient(options))
+  const createUserClient = userClientFactory(options)
+  // Тело читается только после проверки токена: без входа ответ 401, а не разбор JSON.
+  const json = express.json({ limit: '100kb' })
 
   app.use(cors({
-    origin: frontendOrigin,
+    origin: options.frontendOrigin,
     methods: ['GET', 'POST'],
-    allowedHeaders: ['Content-Type'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   }))
-  app.use(express.json({ limit: '100kb' }))
 
   app.get('/api/health', (_request, response) => {
     response.status(200).json({ status: 'ok' })
   })
 
-  // Временный маршрут ЛР 8: в ЛР 9 его заменит сводка по БД.
-  app.post('/api/summary/:kind', (request, response) => {
-    if (request.params.kind !== 'transactions') {
-      throw new HttpError(404, 'NOT_FOUND', 'Вид сводки не найден')
-    }
-    const items = parseSummaryBody(request.body)
-    const data = calculateTransactionSummary(items, localDate(new Date()))
-    response.status(200).json({ data })
+  // React → Node → Supabase: владелец — проверенный user.id, RLS WITH CHECK подтверждает совпадение.
+  app.post('/api/transactions', authenticate, json, async (request, response) => {
+    const input = parseCreateTransaction(request.body)
+    const { token, userId } = authOf(response)
+    const { data, error } = await createUserClient(token).from('transactions')
+      .insert({
+        owner_id: userId,
+        title: input.title,
+        description: input.description,
+        amount: input.amount,
+        type: input.type,
+        category_id: input.category,
+        date: input.date,
+        payment_method: input.paymentMethod,
+      })
+      .select(transactionColumns)
+      .single()
+    if (error) throw mapSupabaseError(error)
+    response.status(201).json({ data })
+  })
+
+  // Сервер сам загружает разрешённые RLS строки периода и считает показатели.
+  app.get('/api/summary', authenticate, async (request, response) => {
+    const range = parseSummaryRange(request.query)
+    const items = await loadSummaryItems(createUserClient(authOf(response).token), range)
+    response.status(200).json({ data: { ...range, ...calculateTransactionSummary(items, range) } })
   })
 
   app.use((_request, response) => {
@@ -34,7 +69,8 @@ export function createApp(frontendOrigin: string) {
 
   const handleError: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
     if (error instanceof HttpError) {
-      response.status(error.status).json({ error: { code: error.code, message: error.message } })
+      const { status, code, message, fields } = error
+      response.status(status).json({ error: fields ? { code, message, fields } : { code, message } })
       return
     }
     // Ошибки express.json: битый JSON и слишком большое тело.
@@ -47,7 +83,7 @@ export function createApp(frontendOrigin: string) {
       response.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Тело запроса больше 100 КБ' } })
       return
     }
-    // В журнал — только имя и сообщение ошибки, без тела запроса.
+    // В журнал — только имя и сообщение ошибки, без тела запроса и заголовков.
     console.error('Необработанная ошибка:', error instanceof Error ? `${error.name}: ${error.message}` : 'неизвестная ошибка')
     response.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Ошибка сервера' } })
   }

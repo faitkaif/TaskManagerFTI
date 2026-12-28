@@ -16,3 +16,6 @@ export type Transaction = {
 
 // id, владелец и название категории назначаются базой, а не формой.
 export type TransactionDraft = Omit<Transaction, 'id' | 'categoryName'>
+
+// Значения полей формы: сумма — строка, пользователь должен иметь возможность её стереть.
+export type TransactionFormValues = Omit<TransactionDraft, 'amount'> & { amount: string }
