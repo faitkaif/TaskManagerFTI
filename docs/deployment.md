@@ -1,14 +1,13 @@
 # Публикация Expense Tracker (ЛР 10)
 
-> **Статус: сайт ещё не опубликован.** Все адреса ниже — *планируемые*. Render даёт адрес
-> `https://<имя-сервиса>.onrender.com`, если имя свободно. Если адрес получится другим, см. раздел
-> «Если Render выдал другой адрес».
+> **Статус: опубликовано 2026-12-29.** Сервисы созданы в Render Dashboard вручную (New → Web Service и New → Static Site)
+> с настройками из разделов 1–2; правило rewrite добавлено в Redirects/Rewrites. Раздел 4 — другой способ, через Blueprint.
 
-| Что | Планируемый адрес |
+| Что | Адрес |
 |---|---|
 | Сайт (frontend) | `https://expense-tracker-pleshkan.onrender.com` |
-| Node API | `https://expense-tracker-pleshkan-api.onrender.com` |
-| Проверка API | `https://expense-tracker-pleshkan-api.onrender.com/api/health` → `{"status":"ok"}` |
+| Node API | `https://taskmanagerfti.onrender.com` |
+| Проверка API | `https://taskmanagerfti.onrender.com/api/health` → `{"status":"ok"}` |
 
 Оба сервиса описаны в файле [`render.yaml`](../render.yaml) в корне репозитория (Render Blueprint).
 Базу и вход даёт тот же проект Supabase, что и при разработке.
@@ -17,7 +16,7 @@
 
 | Сервис | Тип в Render | Рабочая папка | Сборка | Запуск / публикация |
 |---|---|---|---|---|
-| `expense-tracker-pleshkan-api` | Web Service, Node, Free, Frankfurt | `backend` | `npm ci --include=dev && npm run build` | `npm start` (это `node dist/index.js`), проверка `/api/health` |
+| `TaskManagerFTI` | Web Service, Node, Free, Frankfurt | `backend` | `npm ci --include=dev && npm run build` | `npm start` (это `node dist/index.js`), проверка `/api/health` |
 | `expense-tracker-pleshkan` | Static Site | `frontend` | `npm ci --include=dev && npm run build` | папка `dist` (в `render.yaml` — `./dist`, путь считается от рабочей папки) |
 
 `--include=dev` нужен потому, что TypeScript и типы лежат в `devDependencies`, а при `NODE_ENV=production`
@@ -27,7 +26,7 @@
 
 Значения ключей в Git не хранятся. В `render.yaml` у них стоит `sync: false`: Render спросит их при создании.
 
-**API (`expense-tracker-pleshkan-api`)** — читаются при запуске процесса:
+**API (`TaskManagerFTI`)** — читаются при запуске процесса:
 
 | Имя | Значение |
 |---|---|
@@ -43,7 +42,7 @@
 | Имя | Значение |
 |---|---|
 | `NODE_VERSION` | `24.21.0` |
-| `VITE_API_BASE_URL` | `https://expense-tracker-pleshkan-api.onrender.com` — без `/api` и без `/` в конце |
+| `VITE_API_BASE_URL` | `https://taskmanagerfti.onrender.com` — без `/api` и без `/` в конце |
 | `VITE_SUPABASE_URL` | тот же Project URL, что у API |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | тот же publishable key |
 
@@ -118,9 +117,9 @@ select 'seed: шесть категорий',
 3. Render попросит значения для `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`,
    `VITE_SUPABASE_PUBLISHABLE_KEY`. Вставьте Project URL и publishable key.
 4. Нажмите **Deploy Blueprint** и дождитесь, пока у обоих сервисов статус станет **Live**.
-5. Проверьте, какие адреса показал Render у каждого сервиса. Совпадают с планируемыми — идите дальше.
+5. Проверьте, какие адреса показал Render у каждого сервиса. Совпадают с адресами выше — идите дальше.
    Не совпадают — раздел 6.
-6. Откройте `https://expense-tracker-pleshkan-api.onrender.com/api/health`: должно быть `{"status":"ok"}`.
+6. Откройте `https://taskmanagerfti.onrender.com/api/health`: должно быть `{"status":"ok"}`.
 
 **SPA fallback** уже настроен в `render.yaml`: правило rewrite `/*` → `/index.html`. Файлы, которые реально
 есть в `dist` (JS, CSS, иконки), Render отдаёт как есть, а любой другой путь, например `/transactions/123`,
@@ -158,7 +157,7 @@ Supabase → **Authentication → URL Configuration**:
 1. `/api/health` по HTTPS → `{"status":"ok"}`.
 2. Главная страница сайта открывается, в DevTools → Console нет ошибок.
 3. Открыть напрямую `https://expense-tracker-pleshkan.onrender.com/transactions` и нажать F5 — страница приложения, не 404 Render.
-4. Войти, создать операцию: в Network `POST https://expense-tracker-pleshkan-api.onrender.com/api/transactions` → 201.
+4. Войти, создать операцию: в Network `POST https://taskmanagerfti.onrender.com/api/transactions` → 201.
 5. Открыть «Сводка»: `GET …/api/summary?from=…&to=…` → 200.
 6. Ни в одном запросе нет `localhost`.
 

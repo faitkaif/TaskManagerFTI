@@ -170,10 +170,10 @@ npm run dev
 Сценарий двух аккаунтов, что проверено и ответы на вопросы: [docs/progress.md](docs/progress.md#lr9).
 
 ## ЛР 10. Публикация
-**Статус: подготовлено, но ещё не опубликовано.** Планируемые адреса (Render, `*.onrender.com`):
+**Статус: опубликовано на Render (2026-12-29).** Полный сценарий с двумя аккаунтами и настройка Supabase Auth ещё проверяются.
 
 - сайт: `https://expense-tracker-pleshkan.onrender.com`
-- API: `https://expense-tracker-pleshkan-api.onrender.com`, проверка — `/api/health`
+- API: `https://taskmanagerfti.onrender.com`, проверка — `/api/health`
 
 | Сервис | Рабочая папка | Сборка | Запуск / публикация |
 |---|---|---|---|

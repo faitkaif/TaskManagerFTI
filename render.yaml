@@ -1,12 +1,12 @@
 # Render Blueprint (ЛР 10): Node API как web service и сборка Vite как static site.
 # Схема: https://render.com/schema/render.yaml.json, описание: https://render.com/docs/blueprint-spec
-# Адреса ниже — планируемые (*.onrender.com по имени сервиса). Если Render выдал другие,
-# поменяйте FRONTEND_ORIGIN и VITE_API_BASE_URL и пересоберите frontend (docs/deployment.md).
+# Сервисы созданы в Dashboard вручную с этими же настройками; файл позволяет воспроизвести их через Blueprint.
+# Если Render выдаст другие адреса, поменяйте FRONTEND_ORIGIN и VITE_API_BASE_URL и пересоберите frontend.
 # Значения Supabase не хранятся в Git: sync: false — Render спросит их при создании Blueprint.
 # PORT не задаётся: его выдаёт Render, сервер слушает HOST=0.0.0.0 по умолчанию.
 services:
   - type: web
-    name: expense-tracker-pleshkan-api
+    name: TaskManagerFTI
     runtime: node
     plan: free
     region: frankfurt
@@ -43,7 +43,7 @@ services:
       - key: NODE_VERSION
         value: 24.21.0
       - key: VITE_API_BASE_URL
-        value: https://expense-tracker-pleshkan-api.onrender.com
+        value: https://taskmanagerfti.onrender.com
       - key: VITE_SUPABASE_URL
         sync: false
       - key: VITE_SUPABASE_PUBLISHABLE_KEY
