@@ -93,7 +93,7 @@ select 'миграция 2: индекс transactions_owner_created_idx',
   count(*) = 1
   from pg_indexes where schemaname = 'public' and indexname = 'transactions_owner_created_idx'
 union all
-select 'миграция 3: FK transactions_category_id_fkey (on delete restrict)',
+select 'миграции 1 и 3: FK transactions_category_id_fkey (on delete restrict)',
   count(*) = 1
   from pg_constraint
   where conname = 'transactions_category_id_fkey' and contype = 'f' and confdeltype = 'r'
@@ -117,7 +117,7 @@ select 'seed: шесть категорий',
 2. В Render: **New → Blueprint**, выберите репозиторий. Render прочитает `render.yaml` и покажет два сервиса.
 3. Render попросит значения для `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`,
    `VITE_SUPABASE_PUBLISHABLE_KEY`. Вставьте Project URL и publishable key.
-4. Нажмите **Apply** и дождитесь, пока у обоих сервисов статус станет **Live**.
+4. Нажмите **Deploy Blueprint** и дождитесь, пока у обоих сервисов статус станет **Live**.
 5. Проверьте, какие адреса показал Render у каждого сервиса. Совпадают с планируемыми — идите дальше.
    Не совпадают — раздел 6.
 6. Откройте `https://expense-tracker-pleshkan-api.onrender.com/api/health`: должно быть `{"status":"ok"}`.
