@@ -6,6 +6,7 @@ export type SupabaseSettings = {
 
 export type AppConfig = SupabaseSettings & {
   port: number
+  host: string
   frontendOrigin: string
 }
 
@@ -15,6 +16,16 @@ function isHttpUrl(value: string) {
   try {
     const { protocol } = new URL(value)
     return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+// Origin — только схема, хост и порт: путь или завершающий / не совпадут с заголовком Origin браузера.
+function isOrigin(value: string) {
+  try {
+    const url = new URL(value)
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value
   } catch {
     return false
   }
@@ -50,11 +61,17 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
   const port = env.PORT?.trim() ? Number(env.PORT) : 3000
   if (!Number.isInteger(port) || port < 1 || port > 65535) problems.push('PORT должен быть целым числом от 1 до 65535')
 
-  if (problems.length > 0) throw new ConfigError(problems.join('; '))
-  return {
-    supabaseUrl,
-    supabasePublishableKey,
-    port,
-    frontendOrigin: env.FRONTEND_ORIGIN?.trim() || 'http://localhost:5173',
+  const host = env.HOST?.trim() || '0.0.0.0'
+
+  // В production адрес сайта задаётся явно; локально сохраняется адрес Vite dev.
+  let frontendOrigin = env.FRONTEND_ORIGIN?.trim() ?? ''
+  if (!frontendOrigin) {
+    if (env.NODE_ENV === 'production') problems.push('не задан FRONTEND_ORIGIN (обязателен при NODE_ENV=production)')
+    else frontendOrigin = 'http://localhost:5173'
+  } else if (!isOrigin(frontendOrigin)) {
+    problems.push('FRONTEND_ORIGIN должен быть origin вида https://host[:port] без пути и завершающего /')
   }
+
+  if (problems.length > 0) throw new ConfigError(problems.join('; '))
+  return { supabaseUrl, supabasePublishableKey, port, host, frontendOrigin }
 }

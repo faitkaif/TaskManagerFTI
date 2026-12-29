@@ -287,3 +287,54 @@
 6. **И в API, и в БД**: владелец (назначение из `getUser` / RLS и `default auth.uid()`), название 3–100 символов, сумма > 0, тип и способ оплаты из списка (CHECK), существование категории (непустая строка в API, FK в БД). Только в API — лишние поля, длина описания и формат даты/периода.
 7. **Больше одной страницы**: сервер читает страницы по 500 с сортировкой по `id`, сдвигает смещение на число реально полученных строк и останавливается только на пустой странице, поэтому `max-rows` проекта (1000 или меньше 500) не обрезает сводку. На стенде 1234 строки совпали с SQL при `max-rows` 1000 и 300.
 8. **При 401** frontend показывает «Сессия истекла. Войдите снова.» и кнопку «Войти снова»: локальный выход, `/auth`, после входа возврат на ту же страницу. Черновик формы создания остаётся в памяти приложения и возвращается только тому же пользователю.
+
+<a id="lr10"></a>
+## ЛР 10. Публикация full-stack приложения
+
+**Статус (2026-12-29): проект подготовлен к публикации, но не опубликован.** Адреса `https://expense-tracker-pleshkan.onrender.com` и `https://expense-tracker-pleshkan-api.onrender.com` — планируемые. Инструкция: [deployment.md](deployment.md).
+
+### Что сделано
+- `backend/src/config.ts`: `HOST` (по умолчанию `0.0.0.0`); при `NODE_ENV=production` `FRONTEND_ORIGIN` обязателен, иначе по умолчанию `http://localhost:5173`; значение с путём, `/` в конце или не http(s) — `ConfigError` без вывода значения. `index.ts` передаёт `host` в `listen`, текст ошибки подходит и для `.env`, и для настроек хостинга.
+- Тесты: `config.test.ts` — HOST, обязательность в production, отклонение пути/слеша; `app.test.ts` — preflight на `/api/transactions` проверяет 204, `Authorization`, `Content-Type`, методы `GET,POST` и отказ чужому origin. CORS-методы остались `GET`, `POST`: PATCH/DELETE идут напрямую в Supabase.
+- `render.yaml` (Render Blueprint): API — web/node/free/frankfurt, `rootDir: backend`, `healthCheckPath: /api/health`; сайт — static, `rootDir: frontend`, `staticPublishPath: ./dist` (по документации Render путь считается от `rootDir`), rewrite `/*` → `/index.html`. Сборка `npm ci --include=dev && npm run build`, `NODE_VERSION=24.21.0`, Supabase-значения `sync: false`, `PORT` не задан.
+- `backend/.env.example` (HOST, пояснения), `frontend/.env.example` (только публичные значения, пересборка), `docs/api.md` (таблица переменных), `docs/deployment.md`, README.
+
+### Что проверено (локально, Node 24.21.0, временная копия без `.env` и `.env.local`, фиктивные значения)
+1. backend: `npm ci`, `npm run typecheck` — без ошибок; `npm test` — 31 тест, все прошли; `npm run build` — успешно. Чистая установка и сборка при `NODE_ENV=production` с `npm ci --include=dev` — успешно.
+2. `npm start` при `NODE_ENV=production` и чистом окружении (`env -i`): `API слушает 0.0.0.0:3910`; `/api/health` → 200 `{"status":"ok"}` и по `127.0.0.1`, и по адресу сетевого интерфейса.
+3. Без `FRONTEND_ORIGIN` — выход с кодом 1 и сообщением «не задан FRONTEND_ORIGIN (обязателен при NODE_ENV=production)»; с `/` в конце — код 1, значение в сообщение не попало.
+4. curl preflight `OPTIONS /api/transactions`: с разрешённого origin — 204, `Access-Control-Allow-Origin` = этот origin, `Allow-Headers: Content-Type,Authorization`, `Allow-Methods: GET,POST`. С `https://evil.example` заголовок содержит только разрешённый origin, поэтому браузер ответ не отдаст.
+5. frontend: `npm ci --include=dev` при `NODE_ENV=production`, `npm run lint` — без замечаний, `npm run build` — успешно. В bundle есть `https://expense-tracker-pleshkan-api.onrender.com`; нет `localhost:3000` и `service_role`. `sb_secret_` встречается только как префикс в коде проверки типа ключа внутри supabase-js, ключей вида `sb_secret_…` нет.
+6. `vite preview`: `/transactions/123` → 200 и ровно `dist/index.html`.
+7. `render.yaml` проходит JSON-схему Render (Ajv, draft 2020-12); испорченная копия (неверный region) схему не проходит.
+8. Поиск секретов в отслеживаемых файлах и во всей истории Git: найден только фиктивный литерал в `backend/src/config.test.ts`; файлы `.env` в истории — только `.env.example`.
+9. SQL проверки миграций в deployment.md составлен по трём файлам миграций и `seed.sql` (имена политик, индексов, FK, шесть категорий). Запуск на облачной базе не выполнялся.
+
+### Что НЕ проверено
+- Публикация на Render, работа по HTTPS, сборка на серверах Render, засыпание сервера.
+- Облачный проект Supabase: миграции, Auth Site URL / Redirect URLs, письмо подтверждения.
+- Сценарий в чистом сеансе по публичной ссылке, два аккаунта в production, второе устройство (телефон).
+- Ссылки на commit/tag после deploy и повторная smoke-проверка — после публикации.
+
+### Доклад по шагам методички
+1. **Контрольная сборка** — команды выполнены в обоих пакетах (см. «Что проверено» 1, 5, 6).
+2. **Backend к хостингу** — `backend/src/config.ts`, `backend/src/index.ts`: `PORT`, `HOST=0.0.0.0`; `npm start` = `node dist/index.js`, `tsx` не нужен; `/api/health` отдаёт только `{ status: "ok" }`.
+3. **Production CORS** — `backend/src/app.ts` (точный origin, `GET`/`POST`, `Authorization`, `Content-Type`), проверка формата в `config.ts`, тесты `app.test.ts`.
+4. **Node как web service** — `render.yaml`, сервис `expense-tracker-pleshkan-api`; не опубликовано.
+5. **Переменные frontend** — `render.yaml`, `frontend/.env.example`; `VITE_API_BASE_URL` без `/api` (как в `docs/api.md`).
+6. **Static site** — `render.yaml`, сервис `expense-tracker-pleshkan`, `./dist`, rewrite `/*` → `/index.html`.
+7. **Схема Supabase** — порядок миграций и seed, проверочный SQL: `docs/deployment.md` раздел 3; в облаке не выполнено.
+8. **Auth URLs** — `docs/deployment.md` раздел 5; в облаке не настроено.
+9–10. **Публичный API и чистый сеанс** — сценарий в `docs/deployment.md` разделы 8–9; не выполнено.
+11. **Ошибки и секреты** — поиск по Git и bundle выполнен (пункты 5, 8); публичный интерфейс не проверялся.
+12. **Документация** — README, `docs/deployment.md`, этот раздел.
+
+### Ответы на вопросы
+1. **В сборку попадают** только переменные с префиксом `VITE_`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_BASE_URL`. Vite вписывает их значения в JavaScript при сборке, поэтому там только публичные данные.
+2. **Runtime-переменные backend** читаются при запуске процесса и в браузер не попадают; их смена требует перезапуска, а не пересборки. `VITE_` фиксируются при сборке: после изменения нужен новый build.
+3. **PORT и 0.0.0.0**: Render сам выбирает порт и передаёт его в `PORT`, а проверяет сервер снаружи контейнера, поэтому слушать нужно все интерфейсы, а не только `127.0.0.1`.
+4. **SPA fallback**: файла `/transactions/123` в `dist` нет, без rewrite хостинг вернёт 404. Правило отдаёт `index.html`, и React Router показывает нужную страницу.
+5. **CORS** только говорит браузеру, какой сайт может читать ответы API. **Auth** проверяет, кто пользователь (`getUser` в `requireUser`). **RLS** в базе решает, какие строки ему доступны. Одно не заменяет другое.
+6. **Redirect URLs**: `https://expense-tracker-pleshkan.onrender.com/**` (production) и `http://localhost:5173/**` (разработка), Site URL — публичный сайт. Supabase возвращает пользователя после письма только на разрешённые адреса.
+7. **Network**: при создании виден `POST https://expense-tracker-pleshkan-api.onrender.com/api/transactions` с `Authorization: Bearer …` и ответом 201, а прямого `POST /rest/v1/transactions` к Supabase нет.
+8. **Без локальной сессии и процессов** — план: приватное окно, регистрация нового аккаунта, второй аккаунт, телефон, при выключенных локальных backend и Vite. Пока не выполнено: сайт не опубликован.

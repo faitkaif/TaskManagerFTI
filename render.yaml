@@ -1,0 +1,50 @@
+# Render Blueprint (ЛР 10): Node API как web service и сборка Vite как static site.
+# Схема: https://render.com/schema/render.yaml.json, описание: https://render.com/docs/blueprint-spec
+# Адреса ниже — планируемые (*.onrender.com по имени сервиса). Если Render выдал другие,
+# поменяйте FRONTEND_ORIGIN и VITE_API_BASE_URL и пересоберите frontend (docs/deployment.md).
+# Значения Supabase не хранятся в Git: sync: false — Render спросит их при создании Blueprint.
+# PORT не задаётся: его выдаёт Render, сервер слушает HOST=0.0.0.0 по умолчанию.
+services:
+  - type: web
+    name: expense-tracker-pleshkan-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    # --include=dev: typescript и @types нужны для сборки, а NODE_ENV=production иначе их пропустит.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.21.0
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_ORIGIN
+        value: https://expense-tracker-pleshkan.onrender.com
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+
+  - type: web
+    name: expense-tracker-pleshkan
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci --include=dev && npm run build
+    # Путь считается от rootDir, то есть это frontend/dist.
+    staticPublishPath: ./dist
+    # SPA fallback: любой путь без файла отдаёт index.html, маршрут показывает React Router.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: 24.21.0
+      - key: VITE_API_BASE_URL
+        value: https://expense-tracker-pleshkan-api.onrender.com
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false

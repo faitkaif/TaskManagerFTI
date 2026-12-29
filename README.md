@@ -169,6 +169,23 @@ npm run dev
 
 Сценарий двух аккаунтов, что проверено и ответы на вопросы: [docs/progress.md](docs/progress.md#lr9).
 
+## ЛР 10. Публикация
+**Статус: подготовлено, но ещё не опубликовано.** Планируемые адреса (Render, `*.onrender.com`):
+
+- сайт: `https://expense-tracker-pleshkan.onrender.com`
+- API: `https://expense-tracker-pleshkan-api.onrender.com`, проверка — `/api/health`
+
+| Сервис | Рабочая папка | Сборка | Запуск / публикация |
+|---|---|---|---|
+| Node API (Web Service) | `backend` | `npm ci --include=dev && npm run build` | `npm start`, порт от платформы, `HOST=0.0.0.0` |
+| React (Static Site) | `frontend` | `npm ci --include=dev && npm run build` | `dist`, rewrite `/*` → `/index.html` |
+
+- Конфигурация обоих сервисов — [`render.yaml`](render.yaml) (Render Blueprint); значения Supabase в Git не хранятся (`sync: false`).
+- Переменные: API — `NODE_ENV=production`, `FRONTEND_ORIGIN`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (`PORT` задаёт Render); сайт — `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (подставляются при сборке). Таблица: [docs/api.md](docs/api.md#cors-и-переменные).
+- При `NODE_ENV=production` backend без `FRONTEND_ORIGIN` не стартует; origin с путём или `/` в конце отклоняется.
+- Пошаговая инструкция (Blueprint, миграции и seed, Auth URLs, смена адреса, засыпание, smoke-проверка, частые ошибки): [docs/deployment.md](docs/deployment.md).
+- Что проверено и что ещё нет, ответы на вопросы: [docs/progress.md](docs/progress.md#lr10).
+
 ---
 
 ## Использование ИИ

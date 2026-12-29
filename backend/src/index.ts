@@ -6,10 +6,10 @@ try {
   config = loadConfig(process.env)
 } catch (error) {
   if (!(error instanceof ConfigError)) throw error
-  console.error(`Ошибка конфигурации: ${error.message}. Заполните backend/.env по образцу .env.example.`)
+  console.error(`Ошибка конфигурации: ${error.message}. Задайте переменные окружения сервиса (локально — backend/.env по образцу .env.example; на хостинге — в настройках Environment).`)
   process.exit(1)
 }
 
-createApp(config).listen(config.port, () => {
-  console.log(`API: http://localhost:${config.port} (CORS: ${config.frontendOrigin})`)
+createApp(config).listen(config.port, config.host, () => {
+  console.log(`API слушает ${config.host}:${config.port} (CORS: ${config.frontendOrigin})`)
 })

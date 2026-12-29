@@ -143,10 +143,13 @@ payment_method, categories(id, name)`):
 |---|---|---|
 | `SUPABASE_URL` | — (обязательна) | Project URL Supabase |
 | `SUPABASE_PUBLISHABLE_KEY` | — (обязательна) | publishable key того же проекта; `sb_secret_…` и `service_role` отклоняются при старте |
-| `PORT` | `3000` | порт API |
-| `FRONTEND_ORIGIN` | `http://localhost:5173` | единственный origin, которому браузер позволит читать ответы |
+| `PORT` | `3000` | порт API; на Render его задаёт платформа |
+| `HOST` | `0.0.0.0` | сетевой интерфейс для `listen`; `127.0.0.1` — только этот компьютер |
+| `FRONTEND_ORIGIN` | `http://localhost:5173`; при `NODE_ENV=production` обязательна | единственный origin, которому браузер позволит читать ответы; только схема, хост и порт, без пути и завершающего `/` |
+| `NODE_ENV` | — | `production` на хостинге: включает обязательность `FRONTEND_ORIGIN` |
 
 Без обязательных переменных процесс не стартует: `Ошибка конфигурации: не задан SUPABASE_URL; …` и код выхода 1.
+Значение `FRONTEND_ORIGIN` с путём или `/` в конце тоже останавливает запуск. Публикация: [deployment.md](deployment.md).
 Значения в сообщение не попадают.
 
 Разрешены методы `GET`, `POST` и заголовки `Content-Type`, `Authorization`. Origin сравнивается точно: схема, хост и порт.
